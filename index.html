@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KM Finance</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#111827;color:#fff;margin:0}
+header{padding:20px;background:#1f2937;text-align:center}
+.container{padding:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+.card{background:#1f2937;padding:15px;border-radius:12px}
+input,select,button{padding:10px;margin:5px;border-radius:8px;border:none}
+button{background:#2563eb;color:#fff;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td,th{padding:8px;border-bottom:1px solid #374151}
+.section{background:#1f2937;padding:15px;border-radius:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<header><h1>KM Finance</h1><p>Controle Financeiro PF e PJ</p></header>
+
+<div class="container">
+<div class="cards">
+<div class="card"><h3>Saldo Total</h3><h2 id="saldo">R$0</h2></div>
+<div class="card"><h3>Receitas</h3><h2 id="receitas">R$0</h2></div>
+<div class="card"><h3>Despesas</h3><h2 id="despesas">R$0</h2></div>
+<div class="card"><h3>Meta 100k</h3><h2 id="meta">0%</h2></div>
+</div>
+
+<div class="section">
+<h2>Nova Movimentação</h2>
+<input id="desc" placeholder="Descrição">
+<input id="valor" type="number" placeholder="Valor">
+<select id="tipo">
+<option value="receita">Receita</option>
+<option value="despesa">Despesa</option>
+</select>
+<select id="origem">
+<option>Pessoa Física</option>
+<option>Empresa</option>
+</select>
+<button onclick="addMov()">Salvar</button>
+</div>
+
+<div class="section">
+<h2>Movimentações</h2>
+<table>
+<thead><tr><th>Descrição</th><th>Valor</th><th>Tipo</th><th>Origem</th></tr></thead>
+<tbody id="lista"></tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Patrimônio</h2>
+<input id="patNome" placeholder="Bem">
+<input id="patValor" type="number" placeholder="Valor">
+<button onclick="addPat()">Adicionar</button>
+<ul id="patLista"></ul>
+</div>
+
+<div class="section">
+<h2>Gráfico Financeiro</h2>
+<canvas id="grafico"></canvas>
+</div>
+
+<div class="section">
+<button onclick="exportar()">Exportar Backup</button>
+<input type="file" onchange="importar(event)">
+</div>
+</div>
+
+<script>
+let movs=JSON.parse(localStorage.getItem('movs')||'[]');
+let pats=JSON.parse(localStorage.getItem('pats')||'[]');
+
+function salvar(){
+localStorage.setItem('movs',JSON.stringify(movs));
+localStorage.setItem('pats',JSON.stringify(pats));
+render();
+}
+
+function addMov(){
+movs.push({
+d:desc.value,
+v:Number(valor.value),
+t:tipo.value,
+o:origem.value
+});
+salvar();
+}
+
+function addPat(){
+pats.push({n:patNome.value,v:Number(patValor.value)});
+salvar();
+}
+
+function render(){
+let r=0,d=0;
+lista.innerHTML='';
+movs.forEach(m=>{
+if(m.t==='receita') r+=m.v; else d+=m.v;
+lista.innerHTML+=`<tr><td>${m.d}</td><td>R$ ${m.v}</td><td>${m.t}</td><td>${m.o}</td></tr>`;
+});
+
+patLista.innerHTML='';
+pats.forEach(p=>patLista.innerHTML+=`<li>${p.n} - R$ ${p.v}</li>`);
+
+let saldo=r-d;
+saldoEl=document.getElementById('saldo');
+saldoEl.innerText='R$ '+saldo.toLocaleString('pt-BR');
+receitas.innerText='R$ '+r.toLocaleString('pt-BR');
+despesas.innerText='R$ '+d.toLocaleString('pt-BR');
+meta.innerText=((saldo/100000)*100).toFixed(1)+'%';
+
+if(window.graf) window.graf.destroy();
+window.graf=new Chart(document.getElementById('grafico'),{
+type:'bar',
+data:{
+labels:['Receitas','Despesas','Saldo'],
+datasets:[{data:[r,d,saldo]}]
+}
+});
+}
+
+function exportar(){
+const data=JSON.stringify({movs,pats});
+const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([data]));
+a.download='km-finance-backup.json';
+a.click();
+}
+
+function importar(e){
+const f=e.target.files[0];
+const r=new FileReader();
+r.onload=()=>{
+const d=JSON.parse(r.result);
+movs=d.movs||[];
+pats=d.pats||[];
+salvar();
+};
+r.readAsText(f);
+}
+
+render();
+</script>
+</body>
+</html>
